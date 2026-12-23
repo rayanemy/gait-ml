@@ -1,7 +1,11 @@
-"""Compare deux modèles sur des personnes qu'ils n'ont jamais vues.
+"""Compare quatre modèles sur des personnes qu'ils n'ont jamais vues.
 
 - pied gauche : Isolation Forest d'origine (yaw/pitch/roll), entraînée sur la marche normale ;
-- asymétrie : même modèle, mais sur l'écart entre les deux pieds.
+- asymétrie : même modèle, mais sur l'écart entre les deux pieds ;
+- classifieur : régression logistique sur les deux pieds, entraînée sur la marche normale (NG)
+  et la marche avec orthèse (GWO) ;
+- mouvement : même classifieur sans l'inclinaison des pieds, pour vérifier qu'il ne se contente
+  pas de reconnaître la façon dont les capteurs ont été fixés.
 
     python src/evaluate.py                          # 6 personnes du dépôt, une exclue à tour de rôle
     python src/download_gaitex.py                   # 12 autres personnes de GAITEX (~370 Mo)
@@ -16,7 +20,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from features import build_feature_table, periodic_activity_mask
 from model import make_estimator
@@ -27,8 +34,10 @@ from two_feet import two_feet_features
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data"
 MODELS = {
-    "pied gauche": tuple(f"{axis}_" for axis in AXES),
-    "asymétrie": ("sym_",),
+    "pied gauche": (tuple(f"{axis}_" for axis in AXES), False),
+    "asymétrie": (("sym_",), False),
+    "classifieur": (("L_", "R_"), True),
+    "mouvement": (("L_w", "R_w", "L_rhythm", "R_rhythm", "L_period", "R_period"), True),
 }
 
 
@@ -48,17 +57,20 @@ def load_people(extract, *folders: Path) -> pd.DataFrame:
         return pd.concat(pool.map(extract, paths), ignore_index=True)
 
 
-def anomaly_scores(train: pd.DataFrame, person: pd.DataFrame, features: list[str]):
+def anomaly_scores(train: pd.DataFrame, person: pd.DataFrame, features: list[str], supervised: bool):
+    if supervised:
+        classifier = make_pipeline(StandardScaler(), LogisticRegression(C=0.05, max_iter=3000))
+        return classifier.fit(train[features], train["label"]).decision_function(person[features])
     normal = train.loc[train["label"] == 0, features]
     return -make_estimator().fit(normal).decision_function(person[features])
 
 
-def evaluate(train: pd.DataFrame, tested: pd.DataFrame, prefixes: tuple[str, ...]) -> pd.DataFrame:
+def evaluate(train: pd.DataFrame, tested: pd.DataFrame, prefixes: tuple[str, ...], supervised: bool) -> pd.DataFrame:
     features = [column for column in train.columns if column.startswith(prefixes)]
     scored = []
     for subject, person in tested.groupby("subject_id"):
         others = train[train["subject_id"] != subject]
-        scores = anomaly_scores(others, person, features)
+        scores = anomaly_scores(others, person, features, supervised)
         scored.append(person[["subject_id", "label"]].assign(score=scores))
     return pd.concat(scored, ignore_index=True)
 
@@ -70,11 +82,11 @@ def main() -> None:
 
     per_person = {}
     print(f"{'modèle':12s} {'AUC moyenne par personne (IC 95 %)':36s} AUC globale")
-    for name, prefixes in MODELS.items():
+    for name, (prefixes, supervised) in MODELS.items():
         extract = left_foot_features if name == "pied gauche" else two_feet_features
         train = load_people(extract, DATA_DIR / "ng", DATA_DIR / "gwo")
         tested = load_people(extract, args.test_dir) if args.test_dir else train
-        scored = evaluate(train, tested, prefixes)
+        scored = evaluate(train, tested, prefixes, supervised)
 
         aucs = scored.groupby("subject_id")[["label", "score"]].apply(
             lambda person: roc_auc_score(person["label"], person["score"])
