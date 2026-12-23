@@ -567,7 +567,7 @@ st.title("Détection d'anomalies de marche par IMU gauche")
 st.markdown(
     """
     <p class="lead">
-    Démonstration machine learning par <a href="https://github.com/rayanemy" target="_blank">@rayanemy</a> et <a href="https://github.com/dhia9" target="_blank">@dhia9</a> : les données IMU sauvegardées sur carte SD par la semelle gauche
+    Démonstration machine learning par <a href="https://github.com/rayanemy" target="_blank">@rayanemy</a> : les données IMU sauvegardées sur carte SD par la semelle gauche
     sont converties en angles, comparées à une norme GAITEX, puis scorées par Isolation Forest.
     </p>
     """,
