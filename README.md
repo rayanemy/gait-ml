@@ -21,8 +21,6 @@ GAITEX, mis à disposition par ses auteurs. Tous nos remerciements à eux.
 On est partis d'un jeu de données réel d'IMU Xsens (capteur du pied gauche). Deux
 situations sont enregistrées : `data/ng/` = marche normale, `data/gwo/` = marche avec orthèse. Plutôt que d'apprendre à reconnaître chaque pathologie (on n'a pas assez d'exemples « anormaux »), on a choisi une approche non supervisée : le modèle n'apprend que ce qu'est une marche *normale*, et tout ce qui s'en éloigne est signalé comme anomalie.
 
-Le dossier `experiments/` garde les essais exploratoires et comparatifs qu'on a fait ; il n'est pas nécessaire pour lancer l'interface Streamlit.
-
 ## Le pipeline en un schéma
 
 ```mermaid
