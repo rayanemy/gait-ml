@@ -27,11 +27,11 @@ def prepare_folder(
     input_dir = Path(input_dir)
     paths = sorted(input_dir.glob("*.csv"))
     if not paths:
-        raise FileNotFoundError(f"Aucun CSV trouve dans {input_dir}")
+        raise FileNotFoundError(f"No CSV found in {input_dir}")
 
     frames = []
     for path in paths:
-        print(f"Preparation: {path.name}")
+        print(f"Preparing: {path.name}")
         prepared = load_imu_csv(
             path,
             source_name=path,
@@ -59,14 +59,14 @@ def prepare_data(
 
     norm = prepare_folder(
         ng_dir,
-        scenario="NG - marche normale",
+        scenario="NG - normal walking",
         label=0,
         target_fs=target_fs,
         smoothing=smoothing,
     )
     gwo = prepare_folder(
         gwo_dir,
-        scenario="GWO - marche avec orthèse",
+        scenario="GWO - walking with a knee orthosis",
         label=1,
         target_fs=target_fs,
         smoothing=smoothing,
@@ -76,13 +76,13 @@ def prepare_data(
     norm[columns].to_csv(norm_output, index=False)
     gwo[columns].to_csv(gwo_output, index=False)
 
-    print(f"Norme sauvegardee: {norm_output} ({len(norm)} lignes)")
-    print(f"Test GWO sauvegarde: {gwo_output} ({len(gwo)} lignes)")
+    print(f"Normal-gait reference saved: {norm_output} ({len(norm)} rows)")
+    print(f"Orthosis test set saved: {gwo_output} ({len(gwo)} rows)")
     return norm, gwo
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prepare les CSV GAITEX NG et GWO.")
+    parser = argparse.ArgumentParser(description="Prepare the GAITEX NG and GWO CSVs.")
     parser.add_argument("--ng-dir", default=str(DEFAULT_NG_DIR))
     parser.add_argument("--gwo-dir", default=str(DEFAULT_GWO_DIR))
     parser.add_argument("--norm-output", default=str(DEFAULT_NORM_OUTPUT))

@@ -1,11 +1,11 @@
-"""Features des deux pieds, indépendantes de la direction de la marche.
+"""Features from both feet that do not depend on walking direction.
 
-Les angles yaw/pitch/roll du pied gauche dépendent de la direction dans laquelle la
-personne marche. Ici, on part des quaternions des deux pieds et on calcule :
+The yaw/pitch/roll angles of one foot depend on which way the person is walking. This
+module starts from the quaternions of both feet instead, and computes:
 
-- la vitesse angulaire dans le repère du pied (ce que mesure un gyroscope) ;
-- la direction de la gravité dans le repère du pied (son inclinaison) ;
-- pour chaque statistique, l'écart absolu entre les deux pieds (colonnes ``sym_``).
+- angular velocity in the foot frame (what a gyroscope measures);
+- the direction of gravity in the foot frame (the foot's tilt);
+- for each statistic, the absolute difference between the feet (``sym_`` columns).
 """
 
 from __future__ import annotations
@@ -30,29 +30,29 @@ FEET = {"L": "Left", "R": "Right"}
 
 
 def read_recording(source) -> pd.DataFrame:
-    """Lit les quaternions des deux pieds et les ramène à 100 Hz si nécessaire."""
+    """Read the quaternions of both feet, resampled to 100 Hz if needed."""
     df = pd.read_csv(source)
     time_column = next((c for c in ("time [s]", "time_s", "time") if c in df.columns), None)
     if time_column is None:
-        raise ValueError("Colonne de temps manquante : time [s], time_s ou time.")
+        raise ValueError("Missing time column: time [s], time_s or time.")
     columns = {foot: [f"XSens_Foot_{foot}_Q{axis}" for axis in "XYZW"] for foot in FEET.values()}
     missing = [c for names in columns.values() for c in names if c not in df.columns]
     if missing:
-        raise ValueError(f"Il faut les quaternions des deux pieds. Colonnes manquantes : {', '.join(missing)}")
+        raise ValueError(f"Quaternions from both feet are required. Missing columns: {', '.join(missing)}")
 
     quaternions = [c for names in columns.values() for c in names]
     df = df[[time_column, *quaternions]].apply(pd.to_numeric, errors="coerce").dropna()
     df = df.rename(columns={time_column: "time_s"}).sort_values("time_s")
     df = df.drop_duplicates("time_s").reset_index(drop=True)
     if len(df) < 3:
-        raise ValueError("Enregistrement vide ou trop court.")
+        raise ValueError("The recording is empty or too short.")
     df["time_s"] -= df["time_s"].iloc[0]
 
     steps = np.diff(df["time_s"])
     if np.allclose(steps, 1 / FS, atol=1e-3):
         return df
     if np.median(steps) > 1 / MIN_FS:
-        raise ValueError(f"Fréquence trop basse : il faut au moins {MIN_FS:.0f} mesures par seconde.")
+        raise ValueError(f"Sampling rate too low: at least {MIN_FS:.0f} readings per second are needed.")
 
     resampled = pd.DataFrame({"time_s": np.arange(0.0, df["time_s"].iloc[-1], 1 / FS)})
     for names in columns.values():
@@ -62,7 +62,7 @@ def read_recording(source) -> pd.DataFrame:
 
 
 def foot_signals(df: pd.DataFrame, foot: str) -> tuple[np.ndarray, np.ndarray]:
-    """Vitesse angulaire (deg/s) et direction de la gravité, dans le repère du pied."""
+    """Angular velocity (deg/s) and gravity direction, in the foot frame."""
     rotation = Rotation.from_quat(df[[f"XSens_Foot_{foot}_Q{axis}" for axis in "XYZW"]].to_numpy())
     step = (rotation[:-1].inv() * rotation[1:]).as_rotvec()
     angular_velocity = np.rad2deg(np.vstack([step, step[-1]])) * FS
@@ -73,7 +73,7 @@ def foot_signals(df: pd.DataFrame, foot: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _rhythm(values: np.ndarray) -> tuple[float, float]:
-    """Force et durée du cycle de marche, par autocorrélation entre 0,6 et 1,5 s."""
+    """Strength and length of the gait cycle, by autocorrelation from 0.6 to 1.5 s."""
     centered = values - values.mean()
     autocorr = np.correlate(centered, centered, "full")[len(centered) - 1 :]
     autocorr = autocorr / (autocorr[0] + 1e-12)
@@ -98,10 +98,10 @@ def _foot_features(angular_velocity: np.ndarray, gravity: np.ndarray) -> dict[st
 
 
 def window_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Une ligne par fenêtre (2 s, pas de 0,5 s) : colonnes L_, R_, sym_ et is_walking."""
+    """One row per window (2 s, every 0.5 s): L_, R_, sym_ and is_walking columns."""
     window, step = int(WINDOW_S * FS), int(STEP_S * FS)
     if len(df) < window:
-        raise ValueError(f"Enregistrement trop court : il faut au moins {WINDOW_S:.0f} secondes.")
+        raise ValueError(f"Recording too short: at least {WINDOW_S:.0f} seconds are needed.")
 
     signals = {side: foot_signals(df, foot) for side, foot in FEET.items()}
     rows = []
@@ -122,11 +122,11 @@ def window_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def two_feet_features(csv_path: str | Path) -> pd.DataFrame:
-    """Fenêtres de marche d'un fichier GAITEX, avec la personne et le type de marche."""
+    """Walking windows of a GAITEX file, with the person and the type of walk."""
     csv_path = Path(csv_path)
     match = re.search(r"registered_(.+)_(ng|gwo)$", csv_path.stem, flags=re.IGNORECASE)
     if match is None:
-        raise ValueError(f"Nom de fichier inattendu : {csv_path.name}")
+        raise ValueError(f"Unexpected file name: {csv_path.name}")
     table = window_features(read_recording(csv_path))
     table = table[table["is_walking"]].drop(columns="is_walking").reset_index(drop=True)
     return table.assign(subject_id=match.group(1), label=int(match.group(2).lower() == "gwo"))

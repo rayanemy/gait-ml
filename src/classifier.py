@@ -1,6 +1,6 @@
-"""Classifieur de marche à deux pieds : marche normale (NG) ou avec orthèse (GWO).
+"""Two-foot gait classifier: normal walking (NG) or walking with a knee orthosis (GWO).
 
-    python src/classifier.py   # recalcule data/processed/two_feet_features.csv
+    python src/classifier.py   # rebuild data/processed/two_feet_features.csv
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def feature_columns(table: pd.DataFrame) -> list[str]:
 def build_training_features() -> pd.DataFrame:
     paths = sorted((DATA_DIR / "ng").glob("*.csv")) + sorted((DATA_DIR / "gwo").glob("*.csv"))
     if not paths:
-        raise FileNotFoundError("Aucun CSV dans data/ng et data/gwo.")
+        raise FileNotFoundError("No CSV in data/ng and data/gwo.")
     table = pd.concat([two_feet_features(path) for path in paths], ignore_index=True)
     table = table[["subject_id", "label", "start_s", *feature_columns(table)]].round(5)
     FEATURES_CSV.parent.mkdir(parents=True, exist_ok=True)
@@ -45,17 +45,17 @@ def load_training_features() -> pd.DataFrame:
 
 
 def train_classifier(table: pd.DataFrame, excluded_subject: str | None = None) -> Pipeline:
-    """Entraîne sur toutes les personnes, sauf celle qui sera testée."""
+    """Train on everyone except the person to be tested."""
     train = table[table["subject_id"] != excluded_subject]
     return make_classifier().fit(train[feature_columns(table)], train["label"])
 
 
 def score_windows(classifier: Pipeline, windows: pd.DataFrame) -> pd.DataFrame:
-    """Score entre 0 et 1 pour chaque fenêtre de marche ; vide pour les autres."""
+    """Score from 0 to 1 for each walking window; empty for the others."""
     result = windows[["start_s", "end_s", "is_walking"]].copy()
     walking = windows["is_walking"]
     if not walking.any():
-        raise ValueError("Aucune marche régulière détectée dans cet enregistrement.")
+        raise ValueError("No steady walking found in this recording.")
     features = windows.loc[walking, list(classifier.feature_names_in_)]
     result.loc[walking, "score"] = classifier.predict_proba(features)[:, 1]
     result["is_impaired"] = result["score"] > THRESHOLD
@@ -63,4 +63,4 @@ def score_windows(classifier: Pipeline, windows: pd.DataFrame) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    print(f"{len(build_training_features())} fenêtres de marche : {FEATURES_CSV}")
+    print(f"{len(build_training_features())} walking windows: {FEATURES_CSV}")

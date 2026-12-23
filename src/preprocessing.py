@@ -67,17 +67,17 @@ def infer_scenario(source_name: str | Path | None, fallback: str = "unknown") ->
         return fallback
     text = str(source_name).lower()
     if "_ng" in text or "/ng/" in text.replace("\\", "/"):
-        return "NG - marche normale"
+        return "NG - normal walking"
     if "_gwo" in text or "/gwo/" in text.replace("\\", "/"):
-        return "GWO - marche avec orthèse"
+        return "GWO - walking with a knee orthosis"
     if "generated_pronation" in text:
-        return "Pronation synthétique"
+        return "Synthetic pronation"
     if "generated_supination" in text:
-        return "Supination synthétique"
+        return "Synthetic supination"
     if "generated_toe_walk" in text:
-        return "Marche sur les pointes synthétique"
+        return "Synthetic toe walking"
     if "generated_incline_walk" in text:
-        return "Marche inclinée synthétique"
+        return "Synthetic incline walking"
     return fallback
 
 
@@ -105,8 +105,8 @@ def extract_angles_from_raw(df: pd.DataFrame) -> pd.DataFrame:
         found = _find_column(df, [column])
         if found is None:
             raise ValueError(
-                "CSV inexploitable: colonnes yaw/pitch/roll absentes et quaternion "
-                f"de semelle gauche manquant ({column})."
+                "Unusable CSV: no yaw/pitch/roll columns and missing "
+                f"left-foot quaternion ({column})."
             )
         quat_cols.append(found)
 
@@ -137,7 +137,7 @@ def preprocess_signal(
         clean[col] = pd.to_numeric(clean[col], errors="coerce")
     clean = clean.dropna(subset=["time_s", *AXES])
     if clean.empty or len(clean) < 3:
-        raise ValueError("Signal trop court ou incomplet apres nettoyage.")
+        raise ValueError("Signal too short or incomplete after cleaning.")
 
     clean = clean.sort_values("time_s")
     clean = clean.drop_duplicates(subset="time_s", keep="first")
@@ -149,7 +149,7 @@ def preprocess_signal(
 
     duration = float(clean["time_s"].iloc[-1])
     if duration <= 0:
-        raise ValueError("Duree du signal invalide.")
+        raise ValueError("Invalid signal duration.")
 
     step = 1.0 / float(target_fs)
     grid = np.arange(0.0, duration + step * 0.5, step)
@@ -190,7 +190,7 @@ def load_imu_csv(
     if label is None and "label" in raw.columns and raw["label"].notna().any():
         label = int(raw["label"].dropna().iloc[0])
     if label is None:
-        label = 0 if "normale" in scenario.lower() or "ng" in scenario.lower() else 1
+        label = 0 if scenario.upper().startswith("NG") else 1
 
     if "subject_id" in raw.columns and raw["subject_id"].notna().any():
         subject_id = str(raw["subject_id"].dropna().iloc[0])

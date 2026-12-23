@@ -14,9 +14,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_NORM_CSV = PROJECT_ROOT / "data" / "processed" / "gaitex_norm_left_foot.csv"
 DEFAULT_SAMPLE_DIR = PROJECT_ROOT / "data" / "sample"
 
-# Cadence physiologique d'un pied lors d'une marche normale (~0.8-1.0 Hz).
+# Usual stride rate of one foot in normal walking (~0.8-1.0 Hz).
 GAIT_BAND_HZ = (0.5, 2.0)
-# Bruit capteur léger ajouté pour éviter des signaux parfaitement périodiques.
+# Light sensor noise, so that the signals are not perfectly periodic.
 SENSOR_NOISE_DEG = 0.3
 RANDOM_SEED = 7
 
@@ -51,11 +51,11 @@ def load_base_signal(norm_csv: str | Path = DEFAULT_NORM_CSV, duration_s: float 
 
 
 def gait_stance_weight(pitch: np.ndarray, fs: float = DEFAULT_FS) -> np.ndarray:
-    """Poids [0, 1] verrouillé sur le cycle de marche réel (max en appui, min en oscillation).
+    """Weight in [0, 1] locked to the real gait cycle (highest in stance, lowest in swing).
 
-    On extrait la phase instantanée du cycle à partir de l'axe sagittal (pitch),
-    filtré autour de la cadence, via la transformée de Hilbert. Les perturbations
-    sont ainsi synchronisées avec le pas réel plutôt qu'avec une sinusoïde arbitraire.
+    The instantaneous phase comes from the sagittal axis (pitch), filtered around the
+    stride rate, through the Hilbert transform. Perturbations therefore follow the real
+    step instead of an arbitrary sine wave.
     """
     pitch = np.asarray(pitch, dtype=float)
     centered = pitch - np.mean(pitch)
@@ -71,7 +71,7 @@ def gait_stance_weight(pitch: np.ndarray, fs: float = DEFAULT_FS) -> np.ndarray:
     except ValueError:
         return np.full(len(pitch), 0.5)
 
-    # cos(phase) ramène la phase sur [0, 1] : 1 = appui, 0 = oscillation.
+    # cos(phase) maps the phase to [0, 1]: 1 = stance, 0 = swing.
     return 0.5 * (1.0 + np.cos(phase))
 
 
@@ -102,42 +102,42 @@ def generate_samples(
     base = load_base_signal(norm_csv=norm_csv)
     pitch = base["pitch"].to_numpy(dtype=float)
     pitch_mean = float(np.mean(pitch))
-    # Poids d'appui synchronisé sur le cycle de marche réel.
+    # Stance weight synchronized with the real gait cycle.
     stance = gait_stance_weight(pitch, fs=DEFAULT_FS)
 
     samples: dict[str, pd.DataFrame] = {}
 
-    # --- Pronation : effondrement médial, éversion marquée surtout en appui. ---
+    # --- Pronation: medial collapse, with eversion mostly in stance. ---
     pronation = base.copy()
     pronation["roll"] = base["roll"] - 12.0 - 6.0 * stance
     pronation["pitch"] = pitch_mean + 0.95 * (base["pitch"] - pitch_mean)
     samples["generated_pronation.csv"] = _finish_sample(
-        pronation, "Pronation synthétique", "generated_pronation.csv", rng
+        pronation, "Synthetic pronation", "generated_pronation.csv", rng
     )
 
-    # --- Supination : inversion excessive (miroir de la pronation). ---
+    # --- Supination: excessive inversion (mirror of pronation). ---
     supination = base.copy()
     supination["roll"] = base["roll"] + 12.0 + 6.0 * stance
     supination["pitch"] = pitch_mean + 0.95 * (base["pitch"] - pitch_mean)
     samples["generated_supination.csv"] = _finish_sample(
-        supination, "Supination synthétique", "generated_supination.csv", rng
+        supination, "Synthetic supination", "generated_supination.csv", rng
     )
 
-    # --- Marche sur les pointes : flexion plantaire maintenue, amplitude réduite
-    #     (pas d'attaque talon), roll atténué. ---
+    # --- Toe walking: sustained plantar flexion, reduced range (no heel strike)
+    #     and damped roll. ---
     toe_walk = base.copy()
     toe_walk["pitch"] = pitch_mean + 0.45 * (base["pitch"] - pitch_mean) + 14.0
     toe_walk["roll"] = base["roll"] * 0.55
     samples["generated_toe_walk.csv"] = _finish_sample(
-        toe_walk, "Marche sur les pointes synthétique", "generated_toe_walk.csv", rng
+        toe_walk, "Synthetic toe walking", "generated_toe_walk.csv", rng
     )
 
-    # --- Marche inclinée (montée) : dorsiflexion accrue et soutenue (offset stable,
-    #     non une dérive linéaire), amplitude sagittale légèrement augmentée. ---
+    # --- Incline walking (uphill): sustained extra dorsiflexion (a stable offset, not a
+    #     linear drift) and slightly larger sagittal range. ---
     incline = base.copy()
     incline["pitch"] = pitch_mean + 1.1 * (base["pitch"] - pitch_mean) + 12.0
     samples["generated_incline_walk.csv"] = _finish_sample(
-        incline, "Marche inclinée synthétique", "generated_incline_walk.csv", rng
+        incline, "Synthetic incline walking", "generated_incline_walk.csv", rng
     )
 
     written: dict[str, Path] = {}
@@ -145,12 +145,12 @@ def generate_samples(
         path = output_dir / filename
         frame.to_csv(path, index=False)
         written[filename] = path
-        print(f"Sample sauvegarde: {path}")
+        print(f"Sample saved: {path}")
     return written
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Génère des marches synthétiques de démonstration.")
+    parser = argparse.ArgumentParser(description="Generate synthetic demo walks.")
     parser.add_argument("--output-dir", default=str(DEFAULT_SAMPLE_DIR))
     parser.add_argument("--norm", default=str(DEFAULT_NORM_CSV))
     args = parser.parse_args()

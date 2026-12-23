@@ -40,7 +40,7 @@ def score_signal(df: pd.DataFrame, artifact: dict) -> pd.DataFrame:
     feature_columns = artifact["feature_columns"]
     missing = [col for col in feature_columns if col not in feature_df.columns]
     if missing:
-        raise ValueError(f"Features manquantes pour le scoring: {', '.join(missing)}")
+        raise ValueError(f"Missing features for scoring: {', '.join(missing)}")
 
     is_periodic = periodic_activity_mask(feature_df).to_numpy(dtype=bool)
     scores = np.full(len(feature_df), np.nan, dtype=float)
@@ -115,25 +115,25 @@ def score_csv(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Scoring anomalie IMU avec Isolation Forest.")
-    parser.add_argument("--model", default=str(DEFAULT_MODEL_PATH), help="Modele joblib.")
-    parser.add_argument("--input", default=str(DEFAULT_GWO_CSV), help="CSV a scorer.")
-    parser.add_argument("--output", default=str(DEFAULT_SCORES_CSV), help="CSV de scores.")
+    parser = argparse.ArgumentParser(description="Score IMU anomalies with the Isolation Forest.")
+    parser.add_argument("--model", default=str(DEFAULT_MODEL_PATH), help="Joblib model.")
+    parser.add_argument("--input", default=str(DEFAULT_GWO_CSV), help="CSV to score.")
+    parser.add_argument("--output", default=str(DEFAULT_SCORES_CSV), help="Output CSV of scores.")
     args = parser.parse_args()
 
     scores = score_csv(args.model, args.input, args.output)
     summary = summarize_scores(scores)
-    print(f"Scores sauvegardes: {args.output}")
+    print(f"Scores saved: {args.output}")
     print(
-        f"Fenetres: {summary['total_windows']} "
-        f"(periodiques: {summary['periodic_windows']}, ignorees: {summary['ignored_windows']})"
+        f"Windows: {summary['total_windows']} "
+        f"(rhythmic: {summary['periodic_windows']}, skipped: {summary['ignored_windows']})"
     )
     print(
-        f"Fenetres anormales: {summary['anomaly_windows']} "
-        f"({summary['anomaly_percent']:.1f}% des fenetres periodiques)"
+        f"Abnormal windows: {summary['anomaly_windows']} "
+        f"({summary['anomaly_percent']:.1f}% of rhythmic windows)"
     )
-    print(f"Score moyen: {summary['mean_score']:.4f}")
-    print(f"Score max: {summary['max_score']:.4f}")
+    print(f"Mean score: {summary['mean_score']:.4f}")
+    print(f"Max score: {summary['max_score']:.4f}")
 
 
 if __name__ == "__main__":

@@ -1,15 +1,15 @@
-"""Compare quatre modèles sur des personnes qu'ils n'ont jamais vues.
+"""Compare four models on people they have never seen.
 
-- pied gauche : Isolation Forest d'origine (yaw/pitch/roll), entraînée sur la marche normale ;
-- asymétrie : même modèle, mais sur l'écart entre les deux pieds ;
-- classifieur : régression logistique sur les deux pieds, entraînée sur la marche normale (NG)
-  et la marche avec orthèse (GWO) ;
-- mouvement : même classifieur sans l'inclinaison des pieds, pour vérifier qu'il ne se contente
-  pas de reconnaître la façon dont les capteurs ont été fixés.
+- left foot: the original Isolation Forest (yaw/pitch/roll), trained on normal walking;
+- symmetry: the same model, on the difference between the feet;
+- classifier: logistic regression on both feet, trained on normal walking (NG) and walking
+  with a knee orthosis (GWO);
+- motion only: the same classifier without foot tilt, to check that it does not simply
+  recognize how the sensors were attached.
 
-    python src/evaluate.py                          # 6 personnes du dépôt, une exclue à tour de rôle
-    python src/download_gaitex.py                   # 12 autres personnes de GAITEX (~370 Mo)
-    python src/evaluate.py --test-dir data/external # entraînement sur les 6, test sur les 12
+    python src/evaluate.py                          # the 6 people in the repo, leaving one out each time
+    python src/download_gaitex.py                   # 12 more GAITEX people (~370 MB)
+    python src/evaluate.py --test-dir data/external # train on the 6, test on the 12
 """
 
 from __future__ import annotations
@@ -32,10 +32,10 @@ from two_feet import two_feet_features
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data"
 MODELS = {
-    "pied gauche": (tuple(f"{axis}_" for axis in AXES), False),
-    "asymétrie": (("sym_",), False),
-    "classifieur": (("L_", "R_"), True),
-    "mouvement": (("L_w", "R_w", "L_rhythm", "R_rhythm", "L_period", "R_period"), True),
+    "left foot": (tuple(f"{axis}_" for axis in AXES), False),
+    "symmetry": (("sym_",), False),
+    "classifier": (("L_", "R_"), True),
+    "motion only": (("L_w", "R_w", "L_rhythm", "R_rhythm", "L_period", "R_period"), True),
 }
 
 
@@ -50,7 +50,7 @@ def left_foot_features(path: Path) -> pd.DataFrame:
 def load_people(extract, *folders: Path) -> pd.DataFrame:
     paths = sorted(path for folder in folders for path in folder.glob("*.csv"))
     if not paths:
-        raise FileNotFoundError(f"Aucun CSV dans {', '.join(map(str, folders))}")
+        raise FileNotFoundError(f"No CSV in {', '.join(map(str, folders))}")
     with ProcessPoolExecutor(max_workers=4) as pool:
         return pd.concat(pool.map(extract, paths), ignore_index=True)
 
@@ -73,15 +73,15 @@ def evaluate(train: pd.DataFrame, tested: pd.DataFrame, prefixes: tuple[str, ...
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="AUC sur des personnes jamais vues.")
-    parser.add_argument("--test-dir", type=Path, help="Dossier de personnes absentes de l'entraînement.")
+    parser = argparse.ArgumentParser(description="AUC on people the models have never seen.")
+    parser.add_argument("--test-dir", type=Path, help="Folder of people who are not in the training data.")
     args = parser.parse_args()
 
     per_person = {}
-    print("Signalés : enregistrements dont plus de la moitié des fenêtres dépassent le seuil.\n")
-    print(f"{'modèle':12s} {'AUC moyenne par personne (IC 95 %)':36s} {'AUC globale':13s} signalés (normal, orthèse)")
+    print("Flagged: recordings with more than half of their windows above the threshold.\n")
+    print(f"{'model':12s} {'mean AUC per person (95% CI)':30s} {'pooled AUC':12s} flagged (normal, orthosis)")
     for name, (prefixes, supervised) in MODELS.items():
-        extract = left_foot_features if name == "pied gauche" else two_feet_features
+        extract = left_foot_features if name == "left foot" else two_feet_features
         train = load_people(extract, DATA_DIR / "ng", DATA_DIR / "gwo")
         tested = load_people(extract, args.test_dir) if args.test_dir else train
         scored = evaluate(train, tested, prefixes, supervised)
@@ -94,7 +94,7 @@ def main() -> None:
         overall = roc_auc_score(scored["label"], scored["score"])
         flagged = (scored["score"] > 0).groupby([scored["label"], scored["subject_id"]]).mean() > 0.5
         counts = f"{flagged[0].sum()}/{len(flagged[0])}, {flagged[1].sum()}/{len(flagged[1])}"
-        print(f"{name:12s} {f'{aucs.mean():.3f} ({low:.2f} à {high:.2f})':36s} {overall:<13.3f} {counts}")
+        print(f"{name:12s} {f'{aucs.mean():.3f} ({low:.2f} to {high:.2f})':30s} {overall:<12.3f} {counts}")
         per_person[name] = aucs
 
     print(f"\n{pd.DataFrame(per_person).round(2).to_string()}")

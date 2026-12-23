@@ -1,8 +1,8 @@
-"""Télécharge les marches NG et GWO des 12 personnes de GAITEX absentes du dépôt.
+"""Download the NG and GWO walks of the 12 GAITEX people who are not in this repo.
 
-L'archive complète fait 17,7 Go : seuls les fichiers utiles (~370 Mo) sont lus, par
-requêtes HTTP partielles. Les fichiers déjà présents sont ignorés.
-Source : https://zenodo.org/records/15729056
+The full archive is 17.7 GB: only the files needed (~370 MB) are read, with HTTP range
+requests. Files that are already there are skipped.
+Source: https://zenodo.org/records/15729056
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ ATTEMPTS = 6
 
 
 class RemoteFile(io.RawIOBase):
-    """Fichier distant lisible par morceaux, avec nouvelles tentatives."""
+    """Remote file read in parts, with retries."""
 
     def __init__(self, url: str) -> None:
         self.url = url
@@ -38,7 +38,7 @@ class RemoteFile(io.RawIOBase):
                 request = urllib.request.Request(self.url, headers={"Range": byte_range})
                 with urllib.request.urlopen(request, timeout=90) as response:
                     if response.status != 206:
-                        raise RuntimeError("Le serveur ne permet pas les lectures partielles.")
+                        raise RuntimeError("The server does not support partial reads.")
                     return response.read(), response.headers
             except (OSError, http.client.HTTPException):
                 if attempt == ATTEMPTS - 1:
@@ -84,7 +84,7 @@ def main() -> None:
             target = OUTPUT_DIR / Path(name).name
             if target.exists():
                 continue
-            print(f"Téléchargement : {target.name}", flush=True)
+            print(f"Downloading: {target.name}", flush=True)
             partial = target.with_suffix(".part")
             partial.write_bytes(archive.read(name))
             partial.replace(target)

@@ -42,7 +42,7 @@ def train_model(
     norm_csv = Path(norm_csv)
     model_path = Path(model_path)
     if not norm_csv.exists():
-        raise FileNotFoundError(f"Norme introuvable: {norm_csv}")
+        raise FileNotFoundError(f"Reference data not found: {norm_csv}")
 
     norm_df = pd.read_csv(norm_csv)
     feature_df, feature_columns = build_feature_table(
@@ -56,7 +56,7 @@ def train_model(
     ignored_non_periodic_windows = int((~periodic_mask).sum())
     feature_df = feature_df.loc[periodic_mask].reset_index(drop=True)
     if feature_df.empty:
-        raise ValueError("Aucune fenetre periodique detectee dans la norme NG.")
+        raise ValueError("No rhythmic window found in the normal-gait reference.")
 
     pipeline = make_estimator(contamination=contamination)
     x_train = feature_df[feature_columns]
@@ -95,23 +95,23 @@ def train_model(
 def load_model_artifact(model_path: str | Path = DEFAULT_MODEL_PATH) -> dict:
     model_path = Path(model_path)
     if not model_path.exists():
-        raise FileNotFoundError(f"Modele introuvable: {model_path}")
+        raise FileNotFoundError(f"Model not found: {model_path}")
     return joblib.load(model_path)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Entrainement Isolation Forest pour signaux IMU.")
-    parser.add_argument("--train", action="store_true", help="Entrainer et sauvegarder le modele.")
-    parser.add_argument("--norm", default=str(DEFAULT_NORM_CSV), help="CSV de norme NG prepare.")
-    parser.add_argument("--output", default=str(DEFAULT_MODEL_PATH), help="Chemin du modele joblib.")
-    parser.add_argument("--axes", default="yaw,pitch,roll", help="Axes utilises: yaw,pitch,roll ou pitch,roll.")
+    parser = argparse.ArgumentParser(description="Train the Isolation Forest on IMU signals.")
+    parser.add_argument("--train", action="store_true", help="Train and save the model.")
+    parser.add_argument("--norm", default=str(DEFAULT_NORM_CSV), help="Prepared normal-gait CSV.")
+    parser.add_argument("--output", default=str(DEFAULT_MODEL_PATH), help="Path of the joblib model.")
+    parser.add_argument("--axes", default="yaw,pitch,roll", help="Axes to use: yaw,pitch,roll or pitch,roll.")
     parser.add_argument("--window-s", type=float, default=2.0)
     parser.add_argument("--step-s", type=float, default=0.5)
     parser.add_argument("--contamination", type=float, default=0.05)
     args = parser.parse_args()
 
     if not args.train:
-        parser.error("Ajoutez --train pour entrainer le modele.")
+        parser.error("Add --train to train the model.")
 
     axes = [axis.strip() for axis in args.axes.split(",") if axis.strip()]
     artifact = train_model(
@@ -123,9 +123,9 @@ def main() -> None:
         contamination=args.contamination,
     )
     summary = artifact["train_summary"]
-    print(f"Modele sauvegarde: {args.output}")
-    print(f"Fenetres d'entrainement: {summary['training_windows']}")
-    print(f"Taux de fenetres atypiques sur train: {summary['anomaly_rate']:.3f}")
+    print(f"Model saved: {args.output}")
+    print(f"Training windows: {summary['training_windows']}")
+    print(f"Share of atypical training windows: {summary['anomaly_rate']:.3f}")
 
 
 if __name__ == "__main__":

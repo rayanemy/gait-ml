@@ -126,7 +126,7 @@ def build_feature_table(
     axes = axes or AXES.copy()
     missing = [axis for axis in axes if axis not in df.columns]
     if missing:
-        raise ValueError(f"Colonnes manquantes pour les features: {', '.join(missing)}")
+        raise ValueError(f"Missing columns for the features: {', '.join(missing)}")
 
     window_n = max(3, int(round(window_s * fs)))
     step_n = max(1, int(round(step_s * fs)))
@@ -169,7 +169,7 @@ def build_feature_table(
             rows.append(row)
 
     if not rows:
-        raise ValueError("Aucune fenetre exploitable pour l'extraction de features.")
+        raise ValueError("No usable window for feature extraction.")
 
     features = pd.DataFrame(rows)
     feature_columns = feature_columns or [

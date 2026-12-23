@@ -19,16 +19,16 @@ from two_feet import FEET, FS, STEP_S, foot_signals, read_recording, window_feat
 
 
 WALKS = {
-    "Marche avec orthèse": "gwo",
-    "Marche normale": "ng",
+    "Walking with a knee brace": "gwo",
+    "Normal walking": "ng",
 }
-FOOT_STYLE = {"L": ("Pied gauche", "#2563eb"), "R": ("Pied droit", "#16a34a")}
+FOOT_STYLE = {"L": ("Left foot", "#2563eb"), "R": ("Right foot", "#16a34a")}
 IMPAIRED_COLOR = "#dc2626"
 DISPLAY_S = 15.0
 
 
 st.set_page_config(
-    page_title="Semelle connectée - Détection IMU",
+    page_title="Impaired-gait detection",
     page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
@@ -229,10 +229,10 @@ def section(title: str) -> None:
 
 def pipeline_diagram() -> None:
     steps = [
-        ("Deux pieds", "un capteur par pied"),
-        ("Mouvement", "rotation et inclinaison"),
-        ("Fenêtres de 2 s", "marche régulière seulement"),
-        ("Classifieur", "marche normale ou altérée"),
+        ("Two feet", "one sensor per foot"),
+        ("Movement", "rotation and tilt"),
+        ("2 s windows", "steady walking only"),
+        ("Classifier", "normal or impaired gait"),
     ]
     boxes = [f'<div class="pipeline-step"><strong>{name}</strong><span>{text}</span></div>' for name, text in steps]
     st.markdown(
@@ -254,7 +254,7 @@ def show_figure(fig: go.Figure, title: str, y_title: str, **layout) -> None:
         margin={"l": 20, "r": 20, "t": 55, "b": 35},
         **layout,
     )
-    fig.update_xaxes(title="Temps (s)", **grid)
+    fig.update_xaxes(title="Time (s)", **grid)
     fig.update_yaxes(title=y_title, **grid)
     st.plotly_chart(fig, width="stretch")
 
@@ -268,13 +268,13 @@ def plot_scores(walking: pd.DataFrame) -> None:
             marker={"size": 7, "color": walking["is_impaired"].map({True: IMPAIRED_COLOR, False: "#2563eb"})},
         )
     )
-    fig.add_hline(y=THRESHOLD, line_dash="dash", line_color="#64748b", annotation_text="seuil")
+    fig.add_hline(y=THRESHOLD, line_dash="dash", line_color="#64748b", annotation_text="threshold")
     fig.update_yaxes(range=[-0.03, 1.03])
-    show_figure(fig, "Score de chaque fenêtre de marche", "Score")
+    show_figure(fig, "Score of each walking window", "Score")
 
 
 def flagged_zones(windows: pd.DataFrame) -> list[tuple[float, float]]:
-    """Regroupe les fenêtres altérées qui se suivent."""
+    """Merge consecutive flagged windows."""
     zones: list[tuple[float, float]] = []
     for start, end in windows.loc[windows["is_impaired"], ["start_s", "end_s"]].itertuples(index=False):
         if zones and start - zones[-1][1] <= STEP_S:
@@ -296,115 +296,115 @@ def plot_feet(recording: pd.DataFrame, windows: pd.DataFrame) -> None:
     first = windows["is_impaired"] if windows["is_impaired"].any() else windows["is_walking"]
     start = float(windows.loc[first, "start_s"].iloc[0])
     fig.update_xaxes(range=[start, start + DISPLAY_S])
-    show_figure(fig, "Vitesse de rotation de chaque pied", "Degrés par seconde", legend={"orientation": "h", "y": 1.12})
+    show_figure(fig, "Rotation speed of each foot", "Degrees per second", legend={"orientation": "h", "y": 1.12})
 
 
 table = training_table()
 subjects = sorted(table["subject_id"].unique())
 
 with st.sidebar:
-    st.header("Marche à analyser")
-    source_choice = st.radio("Source", ["Personne du jeu GAITEX", "Mon fichier CSV"])
+    st.header("Walk to analyze")
+    source_choice = st.radio("Source", ["Person from the GAITEX dataset", "My own CSV file"])
     subject = walk = uploaded_file = None
-    if source_choice == "Personne du jeu GAITEX":
-        subject = st.selectbox("Personne", subjects, format_func=str.capitalize)
-        walk = st.radio("Marche", list(WALKS))
-        st.caption("Le modèle est réentraîné sans la personne choisie : il ne l'a donc jamais vue.")
+    if source_choice == "Person from the GAITEX dataset":
+        subject = st.selectbox("Person", subjects, format_func=str.capitalize)
+        walk = st.radio("Walk", list(WALKS))
+        st.caption("The model is retrained without the selected person, so it has never seen them.")
     else:
         uploaded_file = st.file_uploader(
-            "Fichier CSV",
+            "CSV file",
             type=["csv"],
-            help="Une colonne de temps en secondes et les quaternions des deux pieds : "
-            "XSens_Foot_Left_QX/QY/QZ/QW et XSens_Foot_Right_QX/QY/QZ/QW.",
+            help="A time column in seconds and the quaternions of both feet: "
+            "XSens_Foot_Left_QX/QY/QZ/QW and XSens_Foot_Right_QX/QY/QZ/QW.",
         )
-        st.caption("Il faut les deux pieds, avec au moins 40 mesures par seconde.")
-    run_button = st.button("Analyser", type="primary", width="stretch", key="run_analysis")
+        st.caption("Both feet are required, with at least 40 readings per second.")
+    run_button = st.button("Analyze", type="primary", width="stretch", key="run_analysis")
 
 
-st.markdown('<div class="project-kicker">Semelle connectée (P2I2 - 221C)</div>', unsafe_allow_html=True)
-st.title("Détection de marche altérée avec deux capteurs")
+st.markdown('<div class="project-kicker">Connected insoles project</div>', unsafe_allow_html=True)
+st.title("Impaired-gait detection from two motion sensors")
 st.markdown(
     """
     <p class="lead">
-    Démonstration machine learning par <a href="https://github.com/rayanemy" target="_blank">@rayanemy</a> : le modèle compare
-    le mouvement des deux pieds pour distinguer une marche normale d'une marche avec un genou bloqué par une orthèse.
+    Machine learning demo by <a href="https://github.com/rayanemy" target="_blank">@rayanemy</a>. The model compares how
+    both feet move to detect whether a person's gait is normal or impaired.
     </p>
     """,
     unsafe_allow_html=True,
 )
 pipeline_diagram()
 
-section("1. Fiabilité du modèle")
+section("1. How reliable is it?")
 columns = st.columns(4)
-columns[0].metric("AUC moyenne par personne", "0,98")
-columns[1].metric("Personnes jamais vues", "12")
-columns[2].metric("Marches normales signalées", "0 sur 12")
-columns[3].metric("Orthèses signalées", "7 sur 12")
+columns[0].metric("Mean AUC per person", "0.98")
+columns[1].metric("People never seen before", "12")
+columns[2].metric("Normal walks flagged", "0 of 12")
+columns[3].metric("Impaired walks flagged", "7 of 12")
 explain(
-    "Comment lire ces chiffres",
-    "Ces tests portent sur 12 personnes absentes de l'entraînement. Le score est nettement plus élevé avec l'orthèse, mais le "
-    "seuil est prudent : le modèle ne signale aucune marche normale et laisse passer 5 marches altérées.",
+    "How to read these numbers",
+    "These tests use 12 people who were not in the training data. Their impaired walks were recorded with a brace locking "
+    "one knee. The threshold is cautious: the model flags no normal walk and misses 5 impaired ones.",
 )
 
 if not run_button:
-    section("2. Lancer l'analyse")
-    explain("Étape suivante", "Choisissez une marche dans la barre latérale, puis cliquez sur Analyser.")
+    section("2. Run the analysis")
+    explain("Next step", "Choose a walk in the sidebar, then click Analyze.")
     st.stop()
 
 try:
-    if source_choice == "Mon fichier CSV":
+    if source_choice == "My own CSV file":
         if uploaded_file is None:
-            raise ValueError("Ajoutez d'abord un fichier CSV dans la barre latérale.")
+            raise ValueError("Add a CSV file in the sidebar first.")
         source = uploaded_file
     else:
         condition = WALKS[walk]
         source = DATA_DIR / condition / f"xsens_imu_data_segment_registered_{subject}_{condition}.csv"
-    with st.spinner("Analyse en cours..."):
+    with st.spinner("Analyzing..."):
         recording = read_recording(source)
         windows = score_windows(train_classifier(table, excluded_subject=subject), window_features(recording))
 except (ValueError, FileNotFoundError) as exc:
-    st.error(f"Analyse impossible : {exc}")
+    st.error(f"Analysis failed: {exc}")
     st.stop()
 
 walking = windows[windows["is_walking"]]
 impaired_share = walking["is_impaired"].mean()
 
-section("2. Résultat")
+section("2. Result")
 if impaired_share > 0.5:
-    box, title = "anomaly-box", "Marche altérée"
-    detail = "Plus de la moitié des fenêtres ressemblent à une marche avec orthèse."
+    box, title = "anomaly-box", "Impaired gait"
+    detail = "More than half of the walking windows look impaired."
 else:
-    box, title = "normal-box", "Aucune altération détectée"
-    detail = "Moins de la moitié des fenêtres ressemblent à une marche avec orthèse. Le modèle peut manquer une altération."
+    box, title = "normal-box", "No impairment detected"
+    detail = "No more than half of the walking windows look impaired. The model can miss an impairment."
 st.markdown(
-    f'<div class="status-box {box}"><strong>{title}</strong>{detail} Ce résultat n\'est pas un diagnostic médical.</div>',
+    f'<div class="status-box {box}"><strong>{title}</strong>{detail} This is not a medical diagnosis.</div>',
     unsafe_allow_html=True,
 )
 
 columns = st.columns(4)
-columns[0].metric("Fenêtres de marche", len(walking))
-columns[1].metric("Fenêtres altérées", f"{impaired_share:.0%}".replace("%", " %"))
-columns[2].metric("Score médian", f"{walking['score'].median():.2f}".replace(".", ","))
-columns[3].metric("Fenêtres ignorées", len(windows) - len(walking))
+columns[0].metric("Walking windows", len(walking))
+columns[1].metric("Flagged windows", f"{impaired_share:.0%}")
+columns[2].metric("Median score", f"{walking['score'].median():.2f}")
+columns[3].metric("Skipped windows", len(windows) - len(walking))
 st.caption(
-    f"Source : {uploaded_file.name if uploaded_file else f'{subject.capitalize()}, {walk.lower()}'}. "
-    "Les pauses et les transitions sont ignorées."
+    f"Source: {uploaded_file.name if uploaded_file else f'{subject.capitalize()}, {walk.lower()}'}. "
+    "Pauses and transitions are skipped."
 )
 
-section("3. Graphiques")
+section("3. Charts")
 plot_scores(walking)
-explain("Score", "Entre 0 et 1. Au-dessus de 0,5, en rouge, la fenêtre ressemble davantage à une marche avec orthèse.")
+explain("Score", "From 0 to 1. Above 0.5, in red, the window looks impaired.")
 plot_feet(recording, windows)
 explain(
-    "Mouvement des pieds",
-    "Un genou bloqué modifie la rotation des pieds. Les zones rouges sont les fenêtres altérées. "
-    "Faites glisser le graphique pour parcourir l'enregistrement.",
+    "Foot movement",
+    "An impairment such as a locked knee changes how the feet rotate. Red zones are the flagged windows. "
+    "Drag along the time axis to move through the recording.",
 )
 
-with st.expander("Détail par fenêtre"):
+with st.expander("Details per window"):
     st.dataframe(
         walking[["start_s", "end_s", "score", "is_impaired"]].rename(
-            columns={"start_s": "Début (s)", "end_s": "Fin (s)", "score": "Score", "is_impaired": "Altérée"}
+            columns={"start_s": "Start (s)", "end_s": "End (s)", "score": "Score", "is_impaired": "Flagged"}
         ),
         width="stretch",
         hide_index=True,
