@@ -20,11 +20,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
+from classifier import make_classifier
 from features import build_feature_table, periodic_activity_mask
 from model import make_estimator
 from preprocessing import AXES, load_imu_csv
@@ -59,8 +57,7 @@ def load_people(extract, *folders: Path) -> pd.DataFrame:
 
 def anomaly_scores(train: pd.DataFrame, person: pd.DataFrame, features: list[str], supervised: bool):
     if supervised:
-        classifier = make_pipeline(StandardScaler(), LogisticRegression(C=0.05, max_iter=3000))
-        return classifier.fit(train[features], train["label"]).decision_function(person[features])
+        return make_classifier().fit(train[features], train["label"]).decision_function(person[features])
     normal = train.loc[train["label"] == 0, features]
     return -make_estimator().fit(normal).decision_function(person[features])
 
@@ -81,7 +78,8 @@ def main() -> None:
     args = parser.parse_args()
 
     per_person = {}
-    print(f"{'modèle':12s} {'AUC moyenne par personne (IC 95 %)':36s} AUC globale")
+    print("Signalés : enregistrements dont plus de la moitié des fenêtres dépassent le seuil.\n")
+    print(f"{'modèle':12s} {'AUC moyenne par personne (IC 95 %)':36s} {'AUC globale':13s} signalés (normal, orthèse)")
     for name, (prefixes, supervised) in MODELS.items():
         extract = left_foot_features if name == "pied gauche" else two_feet_features
         train = load_people(extract, DATA_DIR / "ng", DATA_DIR / "gwo")
@@ -94,7 +92,9 @@ def main() -> None:
         draws = np.random.default_rng(0).choice(aucs, size=(5000, len(aucs))).mean(axis=1)
         low, high = np.percentile(draws, [2.5, 97.5])
         overall = roc_auc_score(scored["label"], scored["score"])
-        print(f"{name:12s} {f'{aucs.mean():.3f} ({low:.2f} à {high:.2f})':36s} {overall:.3f}")
+        flagged = (scored["score"] > 0).groupby([scored["label"], scored["subject_id"]]).mean() > 0.5
+        counts = f"{flagged[0].sum()}/{len(flagged[0])}, {flagged[1].sum()}/{len(flagged[1])}"
+        print(f"{name:12s} {f'{aucs.mean():.3f} ({low:.2f} à {high:.2f})':36s} {overall:<13.3f} {counts}")
         per_person[name] = aucs
 
     print(f"\n{pd.DataFrame(per_person).round(2).to_string()}")
