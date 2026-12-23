@@ -28,7 +28,7 @@ DISPLAY_S = 15.0
 
 
 st.set_page_config(
-    page_title="Impaired-gait detection",
+    page_title="Impaired gait detection",
     page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
@@ -242,7 +242,7 @@ def pipeline_diagram() -> None:
 
 
 def show_figure(fig: go.Figure, title: str, y_title: str, **layout) -> None:
-    dark = st.get_option("theme.base") == "dark"
+    dark = st.context.theme.type == "dark"
     grid = {"gridcolor": "rgba(148,163,184,0.28)", "zerolinecolor": "rgba(148,163,184,0.45)"}
     fig.update_layout(
         title=title,
@@ -322,7 +322,7 @@ with st.sidebar:
 
 
 st.markdown('<div class="project-kicker">Connected insoles project</div>', unsafe_allow_html=True)
-st.title("Impaired-gait detection from two motion sensors")
+st.title("Impaired gait detection")
 st.markdown(
     """
     <p class="lead">
