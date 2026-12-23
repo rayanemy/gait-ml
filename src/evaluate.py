@@ -3,13 +3,14 @@
 - pied gauche : Isolation Forest d'origine (yaw/pitch/roll), entraînée sur la marche normale ;
 - asymétrie : même modèle, mais sur l'écart entre les deux pieds.
 
-Chaque personne du dépôt est exclue à tour de rôle de l'entraînement :
-
-    python src/evaluate.py
+    python src/evaluate.py                          # 6 personnes du dépôt, une exclue à tour de rôle
+    python src/download_gaitex.py                   # 12 autres personnes de GAITEX (~370 Mo)
+    python src/evaluate.py --test-dir data/external # entraînement sur les 6, test sur les 12
 """
 
 from __future__ import annotations
 
+import argparse
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -63,12 +64,17 @@ def evaluate(train: pd.DataFrame, tested: pd.DataFrame, prefixes: tuple[str, ...
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="AUC sur des personnes jamais vues.")
+    parser.add_argument("--test-dir", type=Path, help="Dossier de personnes absentes de l'entraînement.")
+    args = parser.parse_args()
+
     per_person = {}
     print(f"{'modèle':12s} {'AUC moyenne par personne (IC 95 %)':36s} AUC globale")
     for name, prefixes in MODELS.items():
         extract = left_foot_features if name == "pied gauche" else two_feet_features
         train = load_people(extract, DATA_DIR / "ng", DATA_DIR / "gwo")
-        scored = evaluate(train, train, prefixes)
+        tested = load_people(extract, args.test_dir) if args.test_dir else train
+        scored = evaluate(train, tested, prefixes)
 
         aucs = scored.groupby("subject_id")[["label", "score"]].apply(
             lambda person: roc_auc_score(person["label"], person["score"])
