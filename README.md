@@ -33,12 +33,6 @@ Each person was recorded twice, usually for three to four minutes each time:
 
 The 12 people used for testing are not stored here. A script downloads them (see [Quick Start](#quick-start)).
 
-## Where the Project Comes From
-
-I worked on [P2I](https://github.com/lpeyr/p2i), a six-person student project that built insoles with motion and force sensors. This repo is the machine learning side. I wanted to know whether the data from an insole could show that something is wrong with the way a person walks.
-
-My first version used the left foot only. I trained an Isolation Forest on normal walking and treated anything unusual as an anomaly. When I tested it on new people, it did no better than chance. So I changed two things: the model now compares **both feet**, and it learns from normal *and* impaired walks. I kept the first version in the repo as a baseline.
-
 ## How It Works
 
 ```mermaid
@@ -80,14 +74,6 @@ All four models learn from the 6 people in this repo and are tested on the 12 ot
 
 Comparing the feet is what got my original model off the ground, and learning from both kinds of walks did the rest. The final model raised no false alarm, but at the default threshold it still missed 5 of the 12 impaired walks.
 
-## Design Decisions
-
-- Each person is used either for training or for testing, never both (windows from the same walk look alike).
-- I stopped using yaw, pitch and roll. Yaw mostly tells which way the person is facing, and I only care about how they walk, so [`src/two_feet.py`](src/two_feet.py) works with rotation speed and tilt instead.
-- The control model has no foot tilt. I trained it to make sure the main one wasn't just recognizing how the sensors were attached.
-- I stuck with logistic regression because 6 people is very little data, and a bigger model could end up memorizing them.
-- The app retrains the model without the person you pick (otherwise the demo would look better than it really is).
-
 ## Quick Start
 
 Run the app:
@@ -113,36 +99,33 @@ The app accepts a CSV file with at least 40 readings per second and:
 - a time column in seconds, named `time [s]`, `time_s` or `time`;
 - the orientation of both feet as quaternions: `XSens_Foot_Left_QX/QY/QZ/QW` and `XSens_Foot_Right_QX/QY/QZ/QW`.
 
+## Where the Project Comes From
+
+I worked on [P2I](https://github.com/lpeyr/p2i), a six-person student project that built insoles with motion and force sensors. This repo is the machine learning side. I wanted to know whether the data from an insole could show that something is wrong with the way a person walks.
+
+My first version used the left foot only. I trained an Isolation Forest on normal walking and treated anything unusual as an anomaly. When I tested it on new people, it did no better than chance. So I changed two things: the model now compares **both feet**, and it learns from normal *and* impaired walks. I kept the first version in the repo as a baseline.
+
 ## Project Structure
 
 ```text
 gait-ml/
-|-- app/
-|   `-- streamlit_app.py      # web app
+|-- app/streamlit_app.py
 |-- src/
-|   |-- two_feet.py           # reads recordings and computes the features
-|   |-- classifier.py         # trains the model and scores windows
-|   |-- evaluate.py           # compares the four models on new people
-|   |-- download_gaitex.py    # downloads the 12 test people
+|   |-- two_feet.py           # features from both feet
+|   |-- classifier.py
+|   |-- evaluate.py           # the results table
+|   |-- download_gaitex.py
 |   `-- ...                   # first version (left foot)
 |-- data/
 |   |-- ng/                   # normal walks
 |   |-- gwo/                  # impaired walks
-|   |-- processed/            # precomputed features
-|   `-- sample/               # synthetic walks for the first version
-|-- artifacts/                # saved model of the first version
-|-- docs/                     # README images
-`-- requirements.txt
+|   |-- processed/
+|   `-- sample/               # synthetic walks (first version)
+|-- artifacts/                # first version's model
+`-- docs/
 ```
 
 The [French README](README.fr.md) explains the first version and Isolation Forests in more detail.
-
-## Known Limitations
-
-- The impairment is simulated: healthy volunteers walked with a locked knee. I have not tested other impairments or real gait disorders.
-- The threshold is the same for everyone. Adjusting it to each person could catch some of the impaired walks it misses.
-- I have not tested the model on recordings from the P2I insoles yet.
-- This is a student project, not a medical device. Its result is not a diagnosis.
 
 ## License
 
